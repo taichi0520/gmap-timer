@@ -400,6 +400,7 @@ function startSubject() {
   problemSec  = PROBLEM_SEC;
   subjectSec  = SUBJECT_SEC;
   paused      = false;
+  document.getElementById('btn-pause').textContent = '一時停止';
   subjectStartAt = Date.now();
 
   updateTimerUI();
