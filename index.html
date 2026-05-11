@@ -207,6 +207,25 @@
     .summary-table tr:last-child td { border-bottom: none; }
     .summary-table td:nth-child(2), .summary-table td:nth-child(3) { text-align: center; }
 
+    /* ── Top Button ── */
+    .btn-top {
+      position: fixed;
+      top: 16px; right: 16px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.15);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: .82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .18s;
+      z-index: 100;
+      display: none;
+    }
+    .btn-top:hover { background: rgba(255,255,255,.15); color: var(--text); }
+    .show-top-btn .btn-top { display: block; }
+
     /* ── Responsive ── */
     @media (max-width: 480px) {
       .screen { padding: 16px; }
@@ -215,6 +234,8 @@
   </style>
 </head>
 <body>
+
+<button class="btn-top" onclick="confirmBackToTop()">▲ TOPへ戻る</button>
 
 <!-- ① スタート画面 -->
 <div id="screen-start" class="screen active">
@@ -239,6 +260,7 @@
   <div class="btn-row">
     <button class="btn btn-secondary btn-sm" id="btn-pause" onclick="togglePause()">一時停止</button>
     <button class="btn btn-secondary btn-sm" onclick="skipProblem()">問題スキップ ▶</button>
+    <button class="btn btn-secondary btn-sm" onclick="confirmFinishSubject()" style="border:1px solid rgba(233,69,96,.5);color:#e9a0ac;">科目を終了する</button>
   </div>
 </div>
 
@@ -334,6 +356,21 @@ function beepSubjectEnd() {
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  // TOPへ戻るボタンはスタート画面以外で表示
+  document.body.classList.toggle('show-top-btn', id !== 'screen-start');
+}
+
+function confirmBackToTop() {
+  if (confirm('TOPへ戻ります。\n現在の進捗はリセットされます。よろしいですか？')) {
+    resetExam();
+  }
+}
+
+function confirmFinishSubject() {
+  if (confirm(`「${SUBJECTS[subjectIdx]}」を今すぐ終了しますか？`)) {
+    beepSubjectEnd();
+    finishSubject();
+  }
 }
 
 // ────────────────────────────────────────────────
