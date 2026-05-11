@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GMAP試験タイマー</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --accent: #0f3460;
+      --primary: #e94560;
+      --text: #eaeaea;
+      --muted: #888;
+      --yellow: #f5c518;
+      --red: #e94560;
+      --green: #4caf50;
+    }
+
+    body {
+      font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.4s;
+    }
+
+    body.warn-yellow { background: #4a3800; }
+    body.warn-red    { background: #3a0a0a; }
+
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      padding: 24px;
+      animation: fadeIn 0.3s ease;
+    }
+    .screen.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+    /* ── Start Screen ── */
+    .start-title {
+      font-size: clamp(1.8rem, 6vw, 2.8rem);
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: .04em;
+    }
+    .start-subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+      text-align: center;
+    }
+    .subject-list {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px 28px;
+      width: 100%;
+    }
+    .subject-list li {
+      padding: 8px 0;
+      border-bottom: 1px solid #2a2a4a;
+      font-size: 1rem;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .subject-list li:last-child { border-bottom: none; }
+    .subject-num {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 50%;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .8rem; font-weight: 700; flex-shrink: 0;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      border: none; cursor: pointer; border-radius: 10px;
+      font-size: 1.1rem; font-weight: 600; transition: all .18s;
+      padding: 14px 36px; letter-spacing: .04em;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #c73652; transform: translateY(-1px); box-shadow: 0 4px 18px rgba(233,69,96,.4); }
+    .btn-secondary { background: var(--accent); color: var(--text); }
+    .btn-secondary:hover { background: #1a4a8a; transform: translateY(-1px); }
+    .btn-sm { padding: 10px 24px; font-size: .95rem; }
+    .btn-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+    /* ── Timer Screen ── */
+    .subject-header {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px 24px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .subject-name {
+      font-size: clamp(1.1rem, 4vw, 1.5rem);
+      font-weight: 700;
+    }
+    .subject-timer {
+      font-size: clamp(1rem, 3vw, 1.3rem);
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      transition: color .3s;
+    }
+    .subject-timer.urgent { color: var(--red) !important; font-weight: 700; }
+
+    .problem-num {
+      font-size: 1rem;
+      color: var(--muted);
+      letter-spacing: .06em;
+    }
+
+    .problem-timer {
+      font-size: clamp(6rem, 28vw, 11rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      letter-spacing: -.02em;
+      transition: color .3s;
+    }
+    .problem-timer.warn-yellow { color: var(--yellow); }
+    .problem-timer.warn-red   { color: var(--red); }
+
+    .progress-bar-wrap {
+      width: 100%;
+      background: var(--card);
+      border-radius: 8px;
+      height: 8px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 8px;
+      transition: width .5s linear, background .3s;
+    }
+    .progress-bar.warn-yellow { background: var(--yellow); }
+    .progress-bar.warn-red   { background: var(--red); }
+
+    .subject-progress {
+      width: 100%;
+      text-align: center;
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    /* ── Complete Screen ── */
+    .complete-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      text-align: center;
+    }
+    .complete-title {
+      font-size: clamp(1.4rem, 5vw, 2rem);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .complete-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 24px 0;
+    }
+    .stat-box {
+      background: var(--accent);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .stat-label { font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+    .stat-value { font-size: 1.6rem; font-weight: 700; }
+
+    /* ── Final Screen ── */
+    .final-title {
+      font-size: clamp(1.6rem, 6vw, 2.4rem);
+      font-weight: 700;
+      text-align: center;
+    }
+    .final-subtitle { color: var(--muted); text-align: center; }
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .summary-table th, .summary-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid #2a2a4a;
+    }
+    .summary-table th { background: var(--accent); font-size: .85rem; color: var(--muted); }
+    .summary-table tr:last-child td { border-bottom: none; }
+    .summary-table td:nth-child(2), .summary-table td:nth-child(3) { text-align: center; }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .screen { padding: 16px; }
+      .complete-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ① スタート画面 -->
+<div id="screen-start" class="screen active">
+  <div class="start-title">GMAP 試験タイマー</div>
+  <div class="start-subtitle">各科目 20分・1問 2分でカウントダウン</div>
+  <ul class="subject-list" id="subject-list"></ul>
+  <button class="btn btn-primary" onclick="startExam()">テストを開始する</button>
+</div>
+
+<!-- ② 科目タイマー画面 -->
+<div id="screen-timer" class="screen">
+  <div class="subject-header">
+    <span class="subject-name" id="t-subject-name"></span>
+    <span class="subject-timer" id="t-subject-timer"></span>
+  </div>
+  <div class="problem-num" id="t-problem-num"></div>
+  <div class="problem-timer" id="t-problem-timer">2:00</div>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="t-progress-bar"></div>
+  </div>
+  <div class="subject-progress" id="t-subject-progress"></div>
+  <div class="btn-row">
+    <button class="btn btn-secondary btn-sm" id="btn-pause" onclick="togglePause()">一時停止</button>
+    <button class="btn btn-secondary btn-sm" onclick="skipProblem()">問題スキップ ▶</button>
+  </div>
+</div>
+
+<!-- ③ 科目完了画面 -->
+<div id="screen-complete" class="screen">
+  <div class="complete-card">
+    <div class="complete-title" id="c-subject-name"></div>
+    <div style="color:var(--muted);margin-top:4px;">科目完了</div>
+    <div class="complete-stats">
+      <div class="stat-box">
+        <div class="stat-label">所要時間</div>
+        <div class="stat-value" id="c-elapsed"></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">解いた問題数</div>
+        <div class="stat-value" id="c-problems"></div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-next-subject" onclick="startNextSubject()">次の科目を開始する</button>
+  </div>
+</div>
+
+<!-- ④ 全科目完了画面 -->
+<div id="screen-final" class="screen">
+  <div class="final-title">お疲れ様でした！</div>
+  <div class="final-subtitle">全科目終了しました。</div>
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th>科目</th>
+        <th>所要時間</th>
+        <th>問題数</th>
+      </tr>
+    </thead>
+    <tbody id="final-summary"></tbody>
+  </table>
+  <button class="btn btn-secondary" onclick="resetExam()">最初からやり直す</button>
+</div>
+
+<script>
+// ────────────────────────────────────────────────
+//  定数
+// ────────────────────────────────────────────────
+const SUBJECTS        = ['マーケティング','経営戦略','人的資源管理','組織行動学','企業会計','ファイナンス'];
+const PROBLEM_SEC     = 2 * 60;   // 2分
+const SUBJECT_SEC     = 20 * 60;  // 20分
+
+// ────────────────────────────────────────────────
+//  状態
+// ────────────────────────────────────────────────
+let subjectIdx    = 0;
+let problemNum    = 1;
+let problemSec    = PROBLEM_SEC;
+let subjectSec    = SUBJECT_SEC;
+let paused        = false;
+let intervalId    = null;
+let subjectResults = [];
+let subjectStartAt = 0;
+
+// ────────────────────────────────────────────────
+//  Web Audio API
+// ────────────────────────────────────────────────
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function beep(freq = 880, dur = 0.12, vol = 0.4, type = 'sine') {
+  const osc  = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.type      = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+function beepProblem() {
+  // 問題切替：高音短音 × 2
+  beep(1047, 0.08, 0.35);
+  setTimeout(() => beep(1047, 0.08, 0.35), 140);
+}
+
+function beepSubjectEnd() {
+  // 科目終了：低音 → 高音
+  beep(440, 0.25, 0.5, 'square');
+  setTimeout(() => beep(880, 0.4, 0.5, 'square'), 280);
+}
+
+// ────────────────────────────────────────────────
+//  画面切替
+// ────────────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ────────────────────────────────────────────────
+//  スタート画面：科目リスト生成
+// ────────────────────────────────────────────────
+(function initSubjectList() {
+  const ul = document.getElementById('subject-list');
+  SUBJECTS.forEach((name, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="subject-num">${i + 1}</span>${name}`;
+    ul.appendChild(li);
+  });
+})();
+
+// ────────────────────────────────────────────────
+//  試験開始
+// ────────────────────────────────────────────────
+function startExam() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  subjectIdx     = 0;
+  subjectResults = [];
+  startSubject();
+}
+
+function startSubject() {
+  problemNum  = 1;
+  problemSec  = PROBLEM_SEC;
+  subjectSec  = SUBJECT_SEC;
+  paused      = false;
+  subjectStartAt = Date.now();
+
+  updateTimerUI();
+  showScreen('screen-timer');
+  clearInterval(intervalId);
+  intervalId = setInterval(tick, 1000);
+}
+
+// ────────────────────────────────────────────────
+//  メインループ
+// ────────────────────────────────────────────────
+function tick() {
+  if (paused) return;
+
+  problemSec--;
+  subjectSec--;
+
+  if (subjectSec <= 0) {
+    // 科目終了
+    subjectSec = 0;
+    clearInterval(intervalId);
+    beepSubjectEnd();
+    finishSubject();
+    return;
+  }
+
+  if (problemSec <= 0) {
+    // 問題切替
+    problemNum++;
+    problemSec = PROBLEM_SEC;
+    beepProblem();
+  }
+
+  updateTimerUI();
+}
+
+// ────────────────────────────────────────────────
+//  UI更新
+// ────────────────────────────────────────────────
+function fmt(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function updateTimerUI() {
+  const subjectName = SUBJECTS[subjectIdx];
+  document.getElementById('t-subject-name').textContent  = subjectName;
+  document.getElementById('t-subject-timer').textContent = fmt(subjectSec);
+  document.getElementById('t-problem-num').textContent   = `問題 #${problemNum}`;
+  document.getElementById('t-problem-timer').textContent = fmt(problemSec);
+
+  // 問題タイマーの色
+  const pt = document.getElementById('t-problem-timer');
+  const pb = document.getElementById('t-progress-bar');
+  pt.classList.remove('warn-yellow', 'warn-red');
+  pb.classList.remove('warn-yellow', 'warn-red');
+  document.body.classList.remove('warn-yellow', 'warn-red');
+
+  if (problemSec <= 10) {
+    pt.classList.add('warn-red');
+    pb.classList.add('warn-red');
+    document.body.classList.add('warn-red');
+  } else if (problemSec <= 30) {
+    pt.classList.add('warn-yellow');
+    pb.classList.add('warn-yellow');
+    document.body.classList.add('warn-yellow');
+  }
+
+  // 科目タイマーの色
+  const st = document.getElementById('t-subject-timer');
+  st.classList.toggle('urgent', subjectSec <= 5 * 60);
+
+  // プログレスバー
+  pb.style.width = (problemSec / PROBLEM_SEC * 100) + '%';
+
+  // 科目進捗テキスト
+  const elapsed = SUBJECT_SEC - subjectSec;
+  const pct = Math.round(elapsed / SUBJECT_SEC * 100);
+  document.getElementById('t-subject-progress').textContent =
+    `科目残り ${fmt(subjectSec)} （経過 ${pct}%）`;
+}
+
+// ────────────────────────────────────────────────
+//  一時停止 / 再開
+// ────────────────────────────────────────────────
+function togglePause() {
+  paused = !paused;
+  document.getElementById('btn-pause').textContent = paused ? '再開' : '一時停止';
+}
+
+// ────────────────────────────────────────────────
+//  問題スキップ
+// ────────────────────────────────────────────────
+function skipProblem() {
+  if (paused) return;
+  problemNum++;
+  problemSec = PROBLEM_SEC;
+  beepProblem();
+  updateTimerUI();
+}
+
+// ────────────────────────────────────────────────
+//  科目終了
+// ────────────────────────────────────────────────
+function finishSubject() {
+  document.body.classList.remove('warn-yellow', 'warn-red');
+  clearInterval(intervalId);
+
+  const elapsed = Math.round((Date.now() - subjectStartAt) / 1000);
+  subjectResults.push({ name: SUBJECTS[subjectIdx], elapsed, problems: problemNum });
+
+  document.getElementById('c-subject-name').textContent = SUBJECTS[subjectIdx];
+  document.getElementById('c-elapsed').textContent      = fmt(elapsed);
+  document.getElementById('c-problems').textContent     = problemNum + '問';
+
+  const isLast = subjectIdx >= SUBJECTS.length - 1;
+  const btn = document.getElementById('btn-next-subject');
+  btn.textContent = isLast ? '結果を見る' : '次の科目を開始する';
+
+  showScreen('screen-complete');
+}
+
+// ────────────────────────────────────────────────
+//  次の科目
+// ────────────────────────────────────────────────
+function startNextSubject() {
+  subjectIdx++;
+  if (subjectIdx >= SUBJECTS.length) {
+    showFinal();
+  } else {
+    startSubject();
+  }
+}
+
+// ────────────────────────────────────────────────
+//  全科目完了
+// ────────────────────────────────────────────────
+function showFinal() {
+  const tbody = document.getElementById('final-summary');
+  tbody.innerHTML = '';
+  let totalSec = 0, totalProblems = 0;
+  subjectResults.forEach((r, i) => {
+    totalSec += r.elapsed;
+    totalProblems += r.problems;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i + 1}. ${r.name}</td><td>${fmt(r.elapsed)}</td><td>${r.problems}問</td>`;
+    tbody.appendChild(tr);
+  });
+  // 合計行
+  const tr = document.createElement('tr');
+  tr.style.fontWeight = '700';
+  tr.innerHTML = `<td>合計</td><td>${fmt(totalSec)}</td><td>${totalProblems}問</td>`;
+  tbody.appendChild(tr);
+
+  showScreen('screen-final');
+}
+
+// ────────────────────────────────────────────────
+//  リセット
+// ────────────────────────────────────────────────
+function resetExam() {
+  clearInterval(intervalId);
+  document.body.classList.remove('warn-yellow', 'warn-red');
+  showScreen('screen-start');
+}
+</script>
+</body>
+</html>
